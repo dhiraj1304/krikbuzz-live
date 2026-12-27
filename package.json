@@ -1,0 +1,39 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MERN cricket match centre: live scores over WebSocket, predictions, fan chat and grounded AI",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.js",
+    "dev:client": "vite client",
+    "build": "vite build client",
+    "start": "node server/index.js",
+    "test": "node --test --test-concurrency=2 tests/*.test.js",
+    "contract": "node scripts/contract.js",
+    "loadtest": "node scripts/loadtest.js"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource/khand": "^6.0.0",
+    "@fontsource/mukta": "^6.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "mongodb-memory-server": "^12.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  }
+}
