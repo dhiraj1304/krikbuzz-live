@@ -1,23 +1,33 @@
-// One small client for any OpenAI-compatible provider. Providers are tried in
+// One small client for any OpenAI-compatible provider. Models are tried in
 // order; a failing one is rested. Callers always have a non-AI fallback.
+// Gemini lists two models because a busy one answers 503 "high demand", and
+// each model has its own free allowance.
 const PRESETS = [
-  { key: 'GEMINI', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite', extra: { reasoning_effort: 'minimal' } },
+  { key: 'GEMINI', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite,gemini-3.1-flash-lite', extra: { reasoning_effort: 'minimal' } },
   { key: 'GROQ', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' } },
   { key: 'OPENROUTER', url: 'https://openrouter.ai/api/v1', model: 'openrouter/free', extra: {} },
   { key: 'LLM', url: null, model: null, extra: {} }, // any other: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
 ];
 
 export function providersFromEnv(env = process.env) {
-  return PRESETS.map((p) => ({
+  return PRESETS.flatMap((p) => (env[`${p.key}_MODEL`] || p.model || '').split(',').map((model) => ({
     name: p.key.toLowerCase(),
     apiKey: env[`${p.key}_API_KEY`]?.trim(),
     url: env[`${p.key}_BASE_URL`] || p.url,
-    model: env[`${p.key}_MODEL`] || p.model,
+    model: model.trim(),
     extra: p.extra,
-  })).filter((p) => p.apiKey && p.url && p.model);
+  }))).filter((p) => p.apiKey && p.url && p.model);
 }
 
 export class AIUnavailable extends Error {}
+
+/** How long to leave a model alone after a failure. */
+function restFor({ status, retryAfter = 0 }, failures) {
+  if (status === 401 || status === 403) return 600_000; // wrong key: retrying will not help
+  if (status === 429) return Math.min(Math.max(retryAfter * 1000, 30_000 * failures), 900_000); // over the limit
+  if (status >= 500) return Math.min(20_000 * 2 ** (failures - 1), 300_000); // overloaded: 20 s, 40 s, 80 s ...
+  return failures > 2 ? 15_000 : 0;
+}
 
 /** Models sometimes wrap JSON in prose or code fences. */
 export function parseJson(text) {
@@ -56,8 +66,8 @@ export function createLLM({ db, providers, dailyLimit, log = console }) {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 200);
-      throw Object.assign(new Error(`${p.name} ${res.status}: ${detail}`), { status: res.status, retryAfter: Number(res.headers.get('retry-after')) || 0 });
+      const detail = (await res.text()).replace(/\s+/g, ' ').slice(0, 160);
+      throw Object.assign(new Error(`${p.model} ${res.status}: ${detail}`), { status: res.status, retryAfter: Number(res.headers.get('retry-after')) || 0 });
     }
     return parseJson((await res.json()).choices?.[0]?.message?.content ?? '');
   }
@@ -82,19 +92,19 @@ export function createLLM({ db, providers, dailyLimit, log = console }) {
         if (p.restUntil > Date.now()) continue;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            count(purpose);
             const reply = await call(p, { system, user, maxTokens }, AbortSignal.timeout(timeoutMs));
+            count(purpose);
             p.failures = 0;
             return reply;
           } catch (err) {
             last = err;
+            if (!err.status) count(purpose); // timed out or unreadable: it may still have used the allowance
             if (err.status === 400 && !p.plain) { p.plain = true; continue; } // provider rejected an optional field
             break;
           }
         }
         p.failures += 1;
-        const rest = last.status === 429 ? Math.max(last.retryAfter * 1000, 30_000 * p.failures) : last.status === 401 || last.status === 403 ? 600_000 : p.failures > 2 ? 15_000 : 0;
-        p.restUntil = Date.now() + Math.min(rest, 900_000);
+        p.restUntil = Date.now() + restFor(last, p.failures);
         log.warn('[ai]', last.message);
       }
       throw new AIUnavailable(last?.message ?? 'no provider');
