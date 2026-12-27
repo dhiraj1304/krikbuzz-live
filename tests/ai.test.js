@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, fakeLLM, until } from './helpers.js';
 import { checkCommentary, inventedNumbers } from '../server/ai/guard.js';
-import { parseJson } from '../server/ai/llm.js';
+import { parseJson, providersFromEnv } from '../server/ai/llm.js';
 import { localVerdict } from '../server/ai/moderation.js';
 
 const facts = { ball: '4.2', batter: 'Ishan Barve', bowler: 'Joel Mascarenhas', runsOffBat: 4, extra: null, extraRuns: 0, wicket: null, shot: 'a cover drive', towards: 'extra cover', length: 'full', speedKph: 138, freeHit: false, team: 'SAH', score: '41/1' };
@@ -36,7 +36,7 @@ test('AI commentary: never blocks a ball, keeps good lines, drops invented ones,
   let release;
   const gate = new Promise((r) => { release = r; });
   const llm = await fakeLLM(async (kind, input) => {
-    if (kind !== 'commentary') return { httpStatus: 500 };
+    if (kind !== 'commentary') return {};
     await gate;
     return { lines: input.balls.map((b, i) => ({ id: b.id, text: i % 2 ? `${b.batter} moves to 987 with that.` : `${b.bowler} runs in and ${b.batter} deals with it calmly enough.` })) };
   });
@@ -62,7 +62,7 @@ test('AI commentary: never blocks a ball, keeps good lines, drops invented ones,
 
 test('ask: the model only chooses lookups; made-up lookups and players are refused', async () => {
   const llm = await fakeLLM((kind, { question }) => {
-    if (kind !== 'ask') return { httpStatus: 500 };
+    if (kind !== 'ask') return {};
     if (question.includes('sabse')) return { lookups: [{ name: 'top_scorer', args: {} }] };
     if (question.includes('Kohli')) return { lookups: [{ name: 'player', args: { player: 'Virat Kohli' } }] };
     if (question.includes('hack')) return { answer: 'The score is 999/0', lookups: [{ name: 'constructor' }, { name: 'drop_table' }] };
@@ -87,7 +87,7 @@ test('ask: the model only chooses lookups; made-up lookups and players are refus
 
 test('AI moderation blocks with 422, and a slow verdict still removes the message', async () => {
   const llm = await fakeLLM(async (kind, { message }) => {
-    if (kind !== 'moderation') return { httpStatus: 500 };
+    if (kind !== 'moderation') return {};
     if (message.includes('slow')) await new Promise((r) => setTimeout(r, 400));
     return { block: message.includes('go back where') };
   });
@@ -119,6 +119,19 @@ test('with the AI provider down everything still works', async () => {
   llm.close();
 });
 
+test('when one model is overloaded the next one answers, and failures use no allowance', async () => {
+  const models = providersFromEnv({ GEMINI_API_KEY: 'k' }).map((p) => p.model);
+  assert.equal(models.length, 2, 'Gemini has a backup model');
+  const llm = await fakeLLM((_kind, _input, body) => (body.model === 'busy' ? { httpStatus: 503 } : { block: true }));
+  const app = await startApp({ providers: ['busy', 'calm'].map((model) => ({ ...llm.provider, model })) });
+  const token = await app.fan();
+  for (const text of ['one', 'two', 'three']) assert.equal((await app.post('/api/matches/demo/chat', { text }, token)).status, 422);
+  assert.deepEqual(llm.calls.map((c) => c.body.model), ['busy', 'calm', 'calm', 'calm'], 'the busy model is left alone for a while');
+  assert.equal(app.llm.status().callsToday, 3);
+  await app.close();
+  llm.close();
+});
+
 test('a provider that rejects optional fields is asked again without them', async () => {
   const llm = await fakeLLM((kind, _input, body) => (body.response_format ? { httpStatus: 400 } : { block: kind === 'moderation' }));
   const app = await startApp({ providers: [llm.provider] });
@@ -131,7 +144,7 @@ test('a provider that rejects optional fields is asked again without them', asyn
 test('innings summary: three highlights, wrong rewrites replaced by the plain fact', async () => {
   const llm = await fakeLLM((kind, input) => (kind === 'summary'
     ? { headline: 'They made 9999, the best ever!', highlights: input.highlights.map((h) => `Superb: ${h.text}`) }
-    : { httpStatus: 500 }));
+    : {}));
   const app = await startApp({ providers: [llm.provider] });
   let ball;
   do ball = await app.bowl(1); while (!ball.inningsEnd);

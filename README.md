@@ -6,7 +6,18 @@ A real-time cricket match centre built with the MERN stack (MongoDB, Express, Re
 
 All teams and players are invented.
 
-## Run it
+## Test logins
+
+These accounts exist only for judging.
+
+| Role | Email | Password | Can do |
+|---|---|---|---|
+| Fan | `fan@krikbuzz.test` | `TestFan2026` | Predict and chat |
+| Admin | `judge@krikbuzz.test` | `JudgeDemo2026` | Also bowl extra balls, from the Live tab or `POST /api/matches/demo/simulate` |
+
+You can also create your own fan account with **Log in**.
+
+## Setup
 
 Needs Node 22 or newer. Without `MONGODB_URI` it starts a real MongoDB for you; the first start downloads it, which can take a few minutes.
 
@@ -16,7 +27,17 @@ npm run build
 npm start          # http://localhost:3000
 ```
 
-Copy `.env.example` to `.env` to add an AI key and an admin account. For work on the interface, run `npm run dev` and `npm run dev:client` side by side.
+Settings go in a `.env` file. Copy `.env.example` to `.env` and fill in what you need; everything is optional on your own computer.
+
+| Setting | What it is |
+|---|---|
+| `MONGODB_URI` | MongoDB Atlas connection string. Required when hosted |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin account, created at start-up |
+| `GEMINI_API_KEY` | Turns on the AI features. `GROQ_API_KEY` and `OPENROUTER_API_KEY` also work |
+| `JWT_SECRET` | Signs logins. Generated and stored in the database when empty |
+| `REDIS_URL` | Only needed to run more than one server |
+
+For work on the interface, run `npm run dev` and `npm run dev:client` side by side.
 
 ## Deploy on Render
 
@@ -33,20 +54,24 @@ npm run loadtest -- https://YOUR-APP.onrender.com 50 30
 
 A free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. Point an uptime monitor at `/api/health` while it is being judged.
 
-## What is built
+## Feature status
 
-| Requirement | How | Where |
-|---|---|---|
-| M1 Auth and roles | scrypt passwords, signed tokens, role read from the database on every request | `server/features/auth.js` |
-| M2 Live feed | Each ball is one MongoDB transaction: ball, sequence number, score | `server/match/engine.js`, `shared/cricket.js` |
-| M3 Realtime | WebSocket fan-out, in-order replay from `since` | `server/realtime/hub.js` |
-| M4 Predictions | Saved, then checked again, so none slips in after the over starts; a unique index stops doubles | `server/features/predictions.js` |
-| M5 Chat | 5 messages per 10 s, word list plus AI moderation, 422 when blocked | `server/features/chat.js`, `server/ai/moderation.js` |
-| M6 AI | Commentary that never holds up a ball; Ask that never writes its own numbers | `server/ai/` |
-| M7 Quality | Mobile first; loading, empty, error and offline states; keyboard and screen-reader support | `client/src/` |
-| G1 Two instances | Redis pub/sub, a database lease so only one bowls | `server/realtime/bus.js`, `docker-compose.yml` |
-| G2 Innings summary | Three highlights found by code, worded by AI, checked again | `server/ai/summary.js` |
-| Bonus | Wicket push alerts, offline scorecard (PWA), voice questions | `server/features/push.js`, `client/src/sw.js`, `client/src/components/Ask.jsx` |
+| Feature | Status | How it works | Where |
+|---|---|---|---|
+| M1 Auth and roles | Done | scrypt passwords, signed tokens, role read from the database on each request that needs a login | `server/features/auth.js` |
+| M2 Live feed | Done | Each ball is one MongoDB transaction: ball, sequence number, score | `server/match/engine.js`, `shared/cricket.js` |
+| M3 Realtime | Done | WebSocket fan-out, in-order replay from `since` | `server/realtime/hub.js` |
+| M4 Predictions | Done | Saved, then checked again, so none slips in after the over starts; a unique index stops doubles | `server/features/predictions.js` |
+| M5 Fan chat | Done | 5 messages per 10 s, word list plus AI moderation, 422 when blocked | `server/features/chat.js`, `server/ai/moderation.js` |
+| M6 AI | Done | Commentary that never holds up a ball; Ask that never writes its own numbers | `server/ai/` |
+| M7 Product quality | Done | Mobile first; loading, empty, error and offline states; keyboard and screen-reader support | `client/src/` |
+| G1 Two instances | Done, not used on the live link | Redis pub/sub and a database lease so only one bowls. Tested with two servers on one machine; the live link runs one | `server/realtime/bus.js`, `docker-compose.yml` |
+| G2 Innings summary | Done | Three highlights found by code, worded by AI, checked again | `server/ai/summary.js` |
+| Bonus: offline scorecard | Done | Installable PWA that opens the last score without a network | `client/src/sw.js` |
+| Bonus: wicket alerts | Done, not yet tried on a real phone | Browser push notifications | `server/features/push.js` |
+| Bonus: voice questions | Done, needs a browser with speech recognition such as Chrome | "Speak" button on the Ask tab | `client/src/components/Ask.jsx` |
+
+Known limits: the match is simulated, live updates need a network that allows WebSockets, and the Docker Compose file has not been run end to end.
 
 ## Folders
 
@@ -79,10 +104,30 @@ Rules worth knowing: an over's runs include extras; an over starts with its firs
 
 ## Tests
 
-`npm test` runs without a network or an AI key. It covers the scoring rules over 300 simulated matches, the API contract, races between predictions and balls, 50 clients, reconnecting at random moments, balls lost between servers, and an AI provider that invents numbers.
+`npm test` needs no AI key. The first run downloads MongoDB. It covers the scoring rules over 300 simulated matches, the API contract, races between predictions and balls, 50 clients, reconnecting at random moments, balls lost between servers, and an AI provider that is overloaded, slow or invents numbers.
 
-## AI limits
+## AI usage log
 
-The free Gemini plan allows only a few hundred calls a day and the demo bowls about 34,000 balls, so one call writes 20 lines, lines are cached by the facts of the ball, and the demo cycles through 24 different matches. Lines written by AI are marked in the feed; the rest are plain factual lines until the cache fills. Chat messages are sent to the AI provider for moderation, and free plans may use that data for training.
+**In building this project.** Claude (Anthropic) wrote most of the code, tests and documents here, from the problem statement and my instructions. Commits by "Claude" are that work as delivered.
+
+| 27 Dec | What I asked for | What Claude did | What I did |
+|---|---|---|---|
+| 8:25 pm | Build the project from the problem statement | Wrote a first full version on Postgres, with tests | Shared the brief |
+| 9:00 pm | Use the MERN stack instead | Rewrote the data layer for MongoDB and tested it again | Chose the stack |
+| 9:20 pm | Help running it | Gave setup steps | Set up Atlas and the Gemini key, ran it on my laptop |
+| 9:48 pm | Help with the errors in my log | Found that Gemini was overloaded (503) and added a backup model | Applied, committed and pushed the fix |
+| 10:33 pm | Help deploying | Gave Render steps | Deployed it |
+| 10:43 pm | Check against the submission list | Added the missing README and architecture sections, fixed a test | Added the live link, moved the architecture file |
+
+**Inside the app.** Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as a backup.
+
+| Used for | What it may do | What stops mistakes |
+|---|---|---|
+| Commentary | Write one line per ball | Lines with a number, player or result that is not in the ball data are dropped |
+| Ask the match | Choose which lookups to run | Our code reads the scorecard and writes the answer |
+| Chat moderation | Say block or allow | A word list always runs first |
+| Innings summary | Reword three highlights | Each sentence is checked against its own facts |
+
+The free Gemini plan allows only a few hundred calls a day for each model and the demo bowls about 34,000 balls, so one call writes 20 lines, lines are cached by the facts of the ball, and the demo cycles through 24 different matches. Lines written by AI are marked in the feed; the rest are plain factual lines until the cache fills. Chat messages are sent to the AI provider for moderation, and free plans may use that data for training.
 
 More: [architecture](ARCHITECTURE.md), [walkthrough answers](docs/WALKTHROUGH.md).
