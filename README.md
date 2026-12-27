@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built with the MERN stack (MongoDB, Express, React, Node): live scoreboard, ball-by-ball commentary, over predictions with a leaderboard, fan chat, and "Ask the match". A simulated T20 with id `demo` is always being played, one ball every 2.5 seconds.
 
-**Live link:** _add yours here_
+**Live link:** https://krikbuzz-live-gp2x.onrender.com
 
 All teams and players are invented.
 
@@ -85,4 +85,4 @@ Rules worth knowing: an over's runs include extras; an over starts with its firs
 
 The free Gemini plan allows only a few hundred calls a day and the demo bowls about 34,000 balls, so one call writes 20 lines, lines are cached by the facts of the ball, and the demo cycles through 24 different matches. Lines written by AI are marked in the feed; the rest are plain factual lines until the cache fills. Chat messages are sent to the AI provider for moderation, and free plans may use that data for training.
 
-More: [architecture](docs/ARCHITECTURE.md), [walkthrough answers](docs/WALKTHROUGH.md).
+More: [architecture](ARCHITECTURE.md), [walkthrough answers](docs/WALKTHROUGH.md).
