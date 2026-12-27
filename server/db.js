@@ -1,5 +1,6 @@
 // Connects to MongoDB. With no MONGODB_URI (local work and tests) it starts a
-// real MongoDB for you through mongodb-memory-server, which downloads it once.
+// real MongoDB for you through mongodb-memory-server-core, which downloads it on
+// first use.
 // Transactions need a replica set: Atlas is one, and the local one is too.
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -9,7 +10,7 @@ import { defineModels } from './models/index.js';
 async function startLocalMongo(dataDir) {
   let MongoMemoryReplSet;
   try {
-    ({ MongoMemoryReplSet } = await import('mongodb-memory-server'));
+    ({ MongoMemoryReplSet } = await import('mongodb-memory-server-core'));
   } catch {
     throw new Error('Set MONGODB_URI, or run "npm install" with dev dependencies to use the local MongoDB.');
   }

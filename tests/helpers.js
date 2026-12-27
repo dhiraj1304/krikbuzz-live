@@ -3,7 +3,7 @@ import { after } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import WebSocket from 'ws';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import { createApp } from '../server/app.js';
 
 // One MongoDB for the whole test file, one database per app. Set

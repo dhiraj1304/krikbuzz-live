@@ -179,7 +179,7 @@ tbody small, tfoot small { display: block; font-weight: 400; }
 
 /* ---- chat and ask */
 .chat { display: flex; flex-direction: column; gap: 0.6rem; }
-.chat .messages { height: min(36vh, 24rem); overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--rule); padding: 0.4rem 0; }
+.chat .messages { height: min(30vh, 24rem); overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--rule); padding: 0.4rem 0; }
 .chat li { padding: 0.25rem 0; overflow-wrap: anywhere; }
 .chat li strong { color: var(--board); }
 .chat .me strong { color: var(--leather); }

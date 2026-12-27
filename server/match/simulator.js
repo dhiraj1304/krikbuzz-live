@@ -73,7 +73,7 @@ function outcomeWeights(state, inn) {
 }
 
 const SHOTS = {
-  dot: [['a forward defence', 'the pitch'], ['a push', 'mid-off'], ['a cut', 'backward point'], ['a drive', 'cover'], ['a swing and a miss', 'the keeper'], ['a block', 'short leg']],
+  dot: [['a forward defence', 'the bowler'], ['a push', 'mid-off'], ['a cut', 'backward point'], ['a drive', 'cover'], ['a swing and a miss', null], ['a block', 'silly point']],
   one: [['a push', 'long-on'], ['a glance', 'fine leg'], ['a dab', 'third man'], ['a drive', 'long-off'], ['a tuck', 'square leg'], ['a punch', 'deep point']],
   two: [['a clip', 'deep midwicket'], ['a flick', 'deep square leg'], ['a drive', 'deep extra cover'], ['a guide', 'third man']],
   three: [['a drive', 'deep extra cover'], ['a flick', 'deep midwicket']],

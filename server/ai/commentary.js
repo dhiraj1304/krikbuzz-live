@@ -48,7 +48,7 @@ export function templateLine(b) {
   if (b.extraType === 'noball') return `${to}: no-ball${b.runs.bat ? `, and ${b.runs.bat} off the bat` : ''}. Free hit next.`;
   if (b.extraType) return `${to}: ${b.runs.extras} ${b.extraType === 'bye' ? 'bye' : 'leg bye'}${b.runs.extras > 1 ? 's' : ''}.`;
   const runs = { 0: 'no run', 1: '1 run', 4: 'FOUR', 6: 'SIX' }[b.runs.bat] ?? `${b.runs.bat} runs`;
-  return `${to}: ${runs}, ${b.shot} towards ${b.zone}.`;
+  return `${to}: ${runs}, ${b.shot}${b.zone ? ` towards ${b.zone}` : ''}.`;
 }
 
 const SYSTEM = `You write live cricket commentary. For each ball in the input write ONE lively line of 8 to 22 words, in English a fan in India would enjoy.
